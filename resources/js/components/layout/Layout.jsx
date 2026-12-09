@@ -19,6 +19,7 @@ import {
     ComputerDesktopIcon,
     XMarkIcon,
     TagIcon,
+    UserCircleIcon,
 } from '@heroicons/react/24/outline';
 import { useMediaQuery, useSidebarCollapsed, useTheme } from '../../hooks/useUi';
 import { useAuth } from '../../lib/auth';
@@ -58,6 +59,7 @@ const SECTIONS = [
         id: 'sistema',
         label: 'Sistema',
         items: [
+            { href: '/perfil', label: 'Perfil', icon: UserCircleIcon, roles: ['OPERATOR_INGRESO', 'OPERATOR_ENTREGA', 'ADMIN', 'JEFE'] },
             { href: '/sesiones', label: 'Sesiones', icon: ComputerDesktopIcon, roles: ['OPERATOR_INGRESO', 'OPERATOR_ENTREGA', 'ADMIN', 'JEFE'] },
             { href: '/acerca-de', label: 'Acerca de', icon: InformationCircleIcon, roles: ['OPERATOR_INGRESO', 'OPERATOR_ENTREGA', 'ADMIN', 'JEFE'] },
         ],
@@ -336,7 +338,7 @@ function SidebarPanel({ compact, mobile = false, onExpand, onCollapse, onNavigat
 }
 
 export default function Layout({ children }) {
-    const { user, loading, logout, otherSessions } = useAuth();
+    const { user, loading, logout } = useAuth();
     const [dark, toggleTheme] = useTheme();
     const { url } = usePage();
     const isMobile = useMediaQuery('(max-width: 767px)');
@@ -479,16 +481,6 @@ export default function Layout({ children }) {
                         )}
                     </div>
                 </header>
-                {user && otherSessions > 0 && !url.startsWith('/sesiones') && (
-                    <div className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
-                        <span>
-                            Tienes {otherSessions} {otherSessions === 1 ? 'sesión activa' : 'sesiones activas'} en otros dispositivos.
-                        </span>
-                        <Link href="/sesiones" className="shrink-0 font-medium underline underline-offset-2">
-                            Administrar
-                        </Link>
-                    </div>
-                )}
                 <main className="relative flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
                     <VehicleDoodles />
                     <div className="relative">{children}</div>

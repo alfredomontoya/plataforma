@@ -30,3 +30,4 @@ Route::get('/jefe/plantillas', fn () => Inertia::render('Templates'));
 Route::get('/jefe/reportes/historial', fn () => Inertia::render('History'));
 Route::get('/acerca-de', fn () => Inertia::render('About'));
 Route::get('/sesiones', fn () => Inertia::render('Sessions'));
+Route::get('/perfil', fn () => Inertia::render('Profile'));

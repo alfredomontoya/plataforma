@@ -7,6 +7,7 @@ use App\Services\UserService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -214,8 +215,33 @@ class AuthTest extends TestCase
         $this->postJson('/api/auth/login', ['username' => 'ing1', 'password' => 'nueva123'])->assertOk();
 
         $res = $this->actingAs($admin, 'sanctum')->postJson("/api/auth/reset-password/{$op->id}");
-        $res->assertOk();
-        $this->assertNotEmpty($res->json('data.temporaryPassword'));
+        $res->assertOk()->assertJsonPath('data.temporaryPassword', 'password');
+        $this->assertTrue(Hash::check('password', $op->fresh()->password));
+    }
+
+    public function test_perfil_actualiza_nombres_sin_cambiar_rol(): void
+    {
+        $op = $this->makeUser('perfil1', 'OPERATOR_INGRESO');
+
+        $this->patchJson('/api/auth/profile', [
+            'firstName' => 'Nuevo',
+            'lastName' => 'Apellido',
+        ])->assertStatus(401);
+
+        $this->actingAs($op, 'sanctum')->patchJson('/api/auth/profile', [
+            'firstName' => 'Nuevo',
+            'lastName' => 'Apellido',
+            'paternalSurname' => 'Segundo',
+            'maternalSurname' => 'Tercero',
+            'role' => 'ADMIN',
+        ])->assertOk()->assertJsonPath('data.firstName', 'Nuevo');
+
+        $fresh = $op->fresh();
+        $this->assertSame('Nuevo', $fresh->firstName);
+        $this->assertSame('Apellido', $fresh->lastName);
+        $this->assertSame('Segundo', $fresh->paternalSurname);
+        $this->assertSame('Tercero', $fresh->maternalSurname);
+        $this->assertSame('OPERATOR_INGRESO', $fresh->role);
     }
 
     public function test_usuario_desactivado_no_puede_usar_su_token(): void

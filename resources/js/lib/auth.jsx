@@ -7,15 +7,23 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [otherSessions, setOtherSessions] = useState(0);
 
-    // Cuenta las sesiones distintas a la actual y devuelve el listado completo.
+    // Devuelve el listado de sesiones activas para la página /sesiones.
     const refreshSessions = async () => {
         try {
             const r = await api.get('/auth/sessions');
-            const sessions = r.data.data ?? [];
-            setOtherSessions(sessions.filter((s) => !s.current).length);
-            return sessions;
+            return r.data.data ?? [];
+        } catch {
+            return null;
+        }
+    };
+
+    // Recarga el usuario autenticado (por ejemplo, tras editar el perfil).
+    const refreshUser = async () => {
+        try {
+            const r = await api.get('/auth/me');
+            setUser(r.data.data);
+            return r.data.data;
         } catch {
             return null;
         }
@@ -40,7 +48,6 @@ export function AuthProvider({ children }) {
         const r = await api.post('/auth/login', { username, password });
         localStorage.setItem('accessToken', r.data.data.accessToken);
         setUser(r.data.data.user);
-        setOtherSessions(r.data.data.otherSessions ?? 0);
         return r.data.data.user;
     };
 
@@ -52,12 +59,11 @@ export function AuthProvider({ children }) {
         }
         localStorage.removeItem('accessToken');
         setUser(null);
-        setOtherSessions(0);
         router.visit('/login');
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, logout, otherSessions, refreshSessions }}>
+        <AuthContext.Provider value={{ user, loading, login, logout, refreshSessions, refreshUser }}>
             {children}
         </AuthContext.Provider>
     );

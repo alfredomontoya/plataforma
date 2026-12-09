@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react';
-import { ArrowsUpDownIcon, BriefcaseIcon, ChevronDownIcon, ChevronUpIcon, EyeIcon, KeyIcon, PencilSquareIcon, PowerIcon } from '@heroicons/react/24/outline';
+import { usePage } from '@inertiajs/react';
+import { ArrowsUpDownIcon, ChevronDownIcon, ChevronUpIcon, EyeIcon, KeyIcon, PencilSquareIcon, PowerIcon } from '@heroicons/react/24/outline';
 import api, { isCanceled } from '../lib/api';
 import { useDebouncedSearch } from '../hooks/useDebouncedSearch';
 import { RoleGuard } from '../components/layout/RoleGuard';
 import { Button, Input, Modal, PasswordInput, SearchInput, Select } from '../components/ui/controls';
 import { useToast } from '../components/ui/Toast';
+import { ROLE_LABELS, ROLE_OPTIONS } from '../lib/roles';
 
 const COLS = [
     ['username', 'Usuario'],
     ['firstName', 'Nombre Completo'],
     ['role', 'Rol'],
-    ['title', 'Título'],
-    ['position', 'Cargo Actual'],
     ['isActive', 'Estado'],
 ];
 
 export default function Users() {
     const { toastSuccess, toastError } = useToast();
+    const { userEmailDomain = 'plataforma.com' } = usePage().props;
     const [rows, setRows] = useState([]);
     const [total, setTotal] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
@@ -101,32 +102,61 @@ export default function Users() {
     };
 
     const openNew = () => {
-        setForm({ role: 'OPERATOR_INGRESO', title: 'NONE', isActive: true, canBackfill: true });
+        setForm({
+            username: '',
+            email: '',
+            password: 'password',
+            role: '',
+            isActive: true,
+            canBackfill: true,
+        });
         setModal('new');
+    };
+
+    // El correo se autocompleta mientras no se haya editado manualmente.
+    const changeUsername = (value) => {
+        setForm((prev) => {
+            const previousAuto = `${prev.username || ''}@${userEmailDomain}`;
+            const isAuto = !prev.email || prev.email === previousAuto;
+
+            return {
+                ...prev,
+                username: value,
+                email: isAuto ? `${value}@${userEmailDomain}` : prev.email,
+            };
+        });
     };
 
     const save = async (e) => {
         e.preventDefault();
+        // Solo se envían campos actualizables; el usuario y el vínculo al
+        // empleado no se tocan desde este formulario.
+        const data = {
+            email: form.email || null,
+            role: form.role || null,
+            firstName: form.firstName || '',
+            lastName: form.lastName || '',
+            paternalSurname: form.paternalSurname || null,
+            maternalSurname: form.maternalSurname || null,
+            isActive: !!form.isActive,
+            canBackfill: !!form.canBackfill,
+        };
+
         try {
-            if (modal === 'new') await api.post('/users', form);
-            else await api.patch(`/users/${form.id}`, form);
+            if (modal === 'new') {
+                await api.post('/users', {
+                    ...data,
+                    username: form.username,
+                    password: form.password,
+                });
+            } else {
+                await api.patch(`/users/${form.id}`, data);
+            }
             setModal(null);
             toastSuccess('Guardado.');
             reload();
         } catch (err) {
             toastError(err.response?.data?.error || 'Error al guardar.');
-        }
-    };
-
-    const changePosition = async (e) => {
-        e.preventDefault();
-        try {
-            await api.patch(`/users/${form.id}/position`, { position: form.position, department: form.department, title: form.title });
-            setModal(null);
-            toastSuccess('Cargo actualizado.');
-            reload();
-        } catch (err) {
-            toastError(err.response?.data?.error || 'Error.');
         }
     };
 
@@ -144,7 +174,7 @@ export default function Users() {
     const resetPass = async (id) => {
         try {
             const r = await api.post(`/users/${id}/reset-password`);
-            toastSuccess(`Temporal: ${r.data.data.temporaryPassword}`);
+            toastSuccess(`Contraseña reseteada a: ${r.data.data.temporaryPassword}`);
         } catch {
             toastError('Error al resetear.');
         }
@@ -185,7 +215,7 @@ export default function Users() {
                             placeholder="Usuario, nombre o apellido…"
                         />
                     </div>
-                    <Select label="Rol" value={role} onChange={(e) => changeRole(e.target.value)} options={[{ value: '', label: 'Todos' }, 'ADMIN', 'OPERATOR_INGRESO', 'OPERATOR_ENTREGA', 'JEFE'].map((r) => (typeof r === 'string' ? { value: r, label: r } : r))} />
+                    <Select label="Rol" value={role} onChange={(e) => changeRole(e.target.value)} options={[{ value: '', label: 'Todos' }, ...ROLE_OPTIONS]} />
                     <Select label="Estado" value={active} onChange={(e) => changeActive(e.target.value)} options={[{ value: '', label: 'Todos' }, { value: 'true', label: 'Activos' }, { value: 'false', label: 'Inactivos' }]} />
                     <Button variant="secondary" onClick={openNew}>Nuevo</Button>
                 </div>
@@ -202,9 +232,7 @@ export default function Users() {
                                 <tr key={u.id}>
                                     <td className="font-mono">{u.username}</td>
                                     <td>{`${u.firstName} ${u.lastName}`}</td>
-                                    <td><span className="badge badge-primary">{u.role}</span></td>
-                                    <td>{u.title}</td>
-                                    <td>{u.active_position?.position || '—'}</td>
+                                    <td><span className="badge badge-primary">{ROLE_LABELS[u.role] ?? u.role}</span></td>
                                     <td>
                                         <span className={`badge ${u.isActive ? 'badge-success' : 'badge-danger'}`}>{u.isActive ? 'Activo' : 'Inactivo'}</span>
                                         {u.canBackfill && <span className="badge badge-warning ml-1">Retroactivo</span>}
@@ -212,7 +240,6 @@ export default function Users() {
                                     <td className="whitespace-nowrap text-right">
                                         <div className="flex justify-end gap-1">
                                             <Button size="sm" variant="secondary" title="Ver registro" onClick={() => openView(u.id)}><EyeIcon className="mr-1 h-4 w-4" />Ver</Button>
-                                            <Button size="sm" variant="secondary" title="Cambiar cargo" onClick={() => { setForm({ ...u, position: u.active_position?.position || '', department: u.active_position?.department || '' }); setModal('position'); }}><BriefcaseIcon className="mr-1 h-4 w-4" />Cargo</Button>
                                             <Button size="sm" variant="secondary" title="Editar usuario" onClick={() => { setForm(u); setModal('edit'); }}><PencilSquareIcon className="mr-1 h-4 w-4" />Editar</Button>
                                             <Button size="sm" variant="secondary" title="Resetear contraseña" onClick={() => resetPass(u.id)}><KeyIcon className="mr-1 h-4 w-4" />Reset</Button>
                                             <Button size="sm" variant="danger" title="Desactivar usuario" onClick={() => { setForm(u); setModal('deactivate'); }}><PowerIcon className="mr-1 h-4 w-4" />Off</Button>
@@ -242,23 +269,58 @@ export default function Users() {
 
             <Modal isOpen={modal === 'new' || modal === 'edit'} onClose={() => setModal(null)} title={modal === 'new' ? 'Nuevo usuario' : 'Editar usuario'}>
                 <form onSubmit={save} className="space-y-3">
-                    {modal === 'new' && (
-                        <>
-                            <Input label="Usuario" value={form.username || ''} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
-                            <PasswordInput label="Contraseña" value={form.password || ''} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
-                        </>
-                    )}
-                    <div className="grid grid-cols-2 gap-3">
-                        <Select label="Rol" value={form.role || ''} onChange={(e) => setForm({ ...form, role: e.target.value })} options={['ADMIN', 'OPERATOR_INGRESO', 'OPERATOR_ENTREGA', 'JEFE'].map((r) => ({ value: r, label: r }))} />
-                        <Select label="Título" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })} options={['NONE', 'LIC', 'ABG', 'ING'].map((r) => ({ value: r, label: r }))} />
-                        <Input label="Nombre" value={form.firstName || ''} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />
-                        <Input label="Apellido" value={form.lastName || ''} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
-                        {modal === 'new' && (
-                            <>
-                                <Input label="Cargo" value={form.position || ''} onChange={(e) => setForm({ ...form, position: e.target.value })} required />
-                                <Input label="Departamento" value={form.department || ''} onChange={(e) => setForm({ ...form, department: e.target.value })} required />
-                            </>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {modal === 'new' ? (
+                            <Input
+                                label="Usuario"
+                                value={form.username || ''}
+                                onChange={(e) => changeUsername(e.target.value)}
+                                required
+                                autoComplete="off"
+                            />
+                        ) : (
+                            <Input
+                                label="Usuario"
+                                value={form.username || ''}
+                                disabled
+                                helperText="El nombre de usuario no se puede modificar."
+                            />
                         )}
+                        <Input
+                            label="Correo"
+                            type="email"
+                            value={form.email || ''}
+                            onChange={(e) => setForm({ ...form, email: e.target.value })}
+                            required={modal === 'new'}
+                            helperText={
+                                modal === 'new'
+                                    ? `Se completa automáticamente como usuario@${userEmailDomain}`
+                                    : `Editable (por ejemplo, usuario@${userEmailDomain})`
+                            }
+                        />
+                        {modal === 'new' && (
+                            <PasswordInput
+                                label="Contraseña"
+                                value={form.password || ''}
+                                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                                required
+                                helperText="Sugerida: password"
+                            />
+                        )}
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <Select
+                            label="Rol"
+                            value={form.role || ''}
+                            onChange={(e) => setForm({ ...form, role: e.target.value })}
+                            options={ROLE_OPTIONS}
+                            placeholder="Seleccione un rol"
+                            required
+                        />
+                        <Input label="Nombre" value={form.firstName || ''} onChange={(e) => setForm({ ...form, firstName: e.target.value })} required />
+                        <Input label="Primer apellido" value={form.lastName || ''} onChange={(e) => setForm({ ...form, lastName: e.target.value })} required />
+                        <Input label="Segundo apellido" value={form.paternalSurname || ''} onChange={(e) => setForm({ ...form, paternalSurname: e.target.value })} />
+                        <Input label="Tercer apellido" value={form.maternalSurname || ''} onChange={(e) => setForm({ ...form, maternalSurname: e.target.value })} />
                     </div>
                     <label className="flex items-center gap-2 text-sm">
                         <input type="checkbox" checked={!!form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Activo
@@ -271,20 +333,16 @@ export default function Users() {
                 </form>
             </Modal>
 
-            <Modal isOpen={modal === 'position'} onClose={() => setModal(null)} title="Cambiar cargo">
-                <form onSubmit={changePosition} className="space-y-3">
-                    <Input label="Cargo" value={form.position || ''} onChange={(e) => setForm({ ...form, position: e.target.value })} required />
-                    <Input label="Departamento" value={form.department || ''} onChange={(e) => setForm({ ...form, department: e.target.value })} />
-                    <Button type="submit">Guardar</Button>
-                </form>
-            </Modal>
-
             <Modal isOpen={modal === 'view'} onClose={() => setModal(null)} title="Detalle del usuario">
                 {viewUser && (
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                         <div>
                             <dt className="text-stone-500 dark:text-wa-muted">Usuario</dt>
                             <dd className="font-mono">{viewUser.username}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-stone-500 dark:text-wa-muted">Correo</dt>
+                            <dd>{viewUser.email || '—'}</dd>
                         </div>
                         <div>
                             <dt className="text-stone-500 dark:text-wa-muted">Estado</dt>
@@ -303,19 +361,15 @@ export default function Users() {
                         </div>
                         <div>
                             <dt className="text-stone-500 dark:text-wa-muted">Rol</dt>
-                            <dd><span className="badge badge-primary">{viewUser.role}</span></dd>
-                        </div>
-                        <div>
-                            <dt className="text-stone-500 dark:text-wa-muted">Título</dt>
-                            <dd>{viewUser.title || '—'}</dd>
+                            <dd><span className="badge badge-primary">{ROLE_LABELS[viewUser.role] ?? viewUser.role}</span></dd>
                         </div>
                         <div>
                             <dt className="text-stone-500 dark:text-wa-muted">Cargo Actual</dt>
-                            <dd>{viewUser.active_position?.position || '—'}</dd>
+                            <dd>{viewUser.empleado?.puestoActual?.puesto?.nombre || '—'}</dd>
                         </div>
                         <div>
                             <dt className="text-stone-500 dark:text-wa-muted">Departamento</dt>
-                            <dd>{viewUser.active_position?.department || '—'}</dd>
+                            <dd>{viewUser.empleado?.puestoActual?.puesto?.area?.nombre || '—'}</dd>
                         </div>
                         <div>
                             <dt className="text-stone-500 dark:text-wa-muted">Registro Retroactivo</dt>

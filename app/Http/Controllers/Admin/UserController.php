@@ -11,7 +11,6 @@ use App\Services\UserService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 /**
  * Gestión de usuarios — todo solo ADMIN (contrato 04 § Usuarios).
@@ -31,7 +30,7 @@ class UserController extends Controller
         $sortOrder = strtolower((string) $request->query('sortOrder', 'desc')) === 'asc' ? 'asc' : 'desc';
         $limit = min(max((int) $request->query('limit', 20), 1), 100);
 
-        $q = User::query()->with(['empleado.puestoActual.puesto', 'empleado.tratamiento']);
+        $q = User::query()->with(['empleado.puestoActual.puesto.area', 'empleado.tratamiento']);
 
         if ($search = $request->query('search')) {
             // (Bajo/Medio) Escapa comodines LIKE (`%` `_` `\`) para búsqueda literal.
@@ -55,7 +54,7 @@ class UserController extends Controller
     public function show(string $id): JsonResponse
     {
         return ApiResponse::ok(User::with([
-            'empleado.puestoActual.puesto', 'empleado.tratamiento', 'roles',
+            'empleado.puestoActual.puesto.area', 'empleado.tratamiento', 'roles',
         ])->findOrFail($id));
     }
 
@@ -91,7 +90,7 @@ class UserController extends Controller
 
         $user->update($data);
 
-        return ApiResponse::ok($user->fresh(['empleado.puestoActual.puesto', 'empleado.tratamiento', 'roles']));
+        return ApiResponse::ok($user->fresh(['empleado.puestoActual.puesto.area', 'empleado.tratamiento', 'roles']));
     }
 
     public function destroy(string $id): JsonResponse
@@ -104,15 +103,21 @@ class UserController extends Controller
         return ApiResponse::ok(['message' => 'Usuario desactivado.']);
     }
 
+    /**
+     * Restablece la contraseña a la clave conocida `password` y revoca
+     * todos los tokens del usuario reseteado.
+     */
     public function resetPassword(string $id): JsonResponse
     {
         $user = User::findOrFail($id);
-        $temporary = Str::random(10);
-        $user->update(['password' => $temporary]);
+        $user->update(['password' => 'password']);
 
         // (A8) El reseteo por ADMIN revoca TODOS los tokens del usuario reseteado.
         $user->tokens()->delete();
 
-        return ApiResponse::ok(['temporaryPassword' => $temporary]);
+        return ApiResponse::ok([
+            'message' => 'Contraseña reseteada.',
+            'temporaryPassword' => 'password',
+        ]);
     }
 }

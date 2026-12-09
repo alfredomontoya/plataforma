@@ -20,6 +20,7 @@ Route::prefix('auth')->group(function () {
     Route::get('/me', [AuthController::class, 'me'])->middleware('auth:sanctum');
     Route::post('/register', [AuthController::class, 'register'])->middleware(['auth:sanctum', 'role:ADMIN']);
     Route::post('/change-password', [AuthController::class, 'changePassword'])->middleware('auth:sanctum');
+    Route::patch('/profile', [AuthController::class, 'updateProfile'])->middleware('auth:sanctum');
     Route::post('/reset-password/{id}', [AuthController::class, 'resetPassword'])->middleware(['auth:sanctum', 'role:ADMIN']);
     Route::get('/sessions', [AuthController::class, 'sessions'])->middleware('auth:sanctum');
     Route::delete('/sessions/others', [AuthController::class, 'destroyOtherSessions'])->middleware('auth:sanctum');

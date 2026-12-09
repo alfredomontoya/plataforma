@@ -18,6 +18,8 @@ class HandleInertiaRequests extends Middleware
                 'name' => app()->environment(),
                 'isProduction' => app()->environment('production'),
             ],
+            // Dominio sugerido para autocompletar el correo de nuevos usuarios.
+            'userEmailDomain' => config('users.email_domain'),
         ]);
     }
 }

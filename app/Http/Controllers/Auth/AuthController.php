@@ -6,13 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ChangePasswordRequest;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterUserRequest;
+use App\Http\Requests\UpdateProfileRequest;
 use App\Models\User;
 use App\Services\UserService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
@@ -143,6 +143,18 @@ class AuthController extends Controller
         return ApiResponse::created($user->load(['roles', 'empleado.puestoActual.puesto']));
     }
 
+    /**
+     * Actualiza los datos personales del usuario autenticado. Solo nombres:
+     * el rol, correo, estado y vínculos se gestionan desde administración.
+     */
+    public function updateProfile(UpdateProfileRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $user->update($request->validated());
+
+        return ApiResponse::ok($user->fresh(['roles', 'empleado.puestoActual.puesto']));
+    }
+
     public function changePassword(ChangePasswordRequest $request): JsonResponse
     {
         $user = $request->user();
@@ -163,18 +175,21 @@ class AuthController extends Controller
     }
 
     /**
-     * Solo ADMIN. Genera una temporal y la devuelve una única vez.
+     * Solo ADMIN. Restablece la contraseña a la clave conocida `password`
+     * y revoca los tokens del usuario reseteado.
      */
     public function resetPassword(string $id): JsonResponse
     {
         $user = User::findOrFail($id);
-        $temporary = Str::random(10);
-        $user->update(['password' => $temporary]);
+        $user->update(['password' => 'password']);
 
         // (A8) El reseteo por ADMIN revoca TODOS los tokens del usuario reseteado.
         $user->tokens()->delete();
 
-        return ApiResponse::ok(['temporaryPassword' => $temporary]);
+        return ApiResponse::ok([
+            'message' => 'Contraseña reseteada.',
+            'temporaryPassword' => 'password',
+        ]);
     }
 
     private function currentTokenId(Request $request): ?int
