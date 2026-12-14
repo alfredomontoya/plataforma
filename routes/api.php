@@ -1,9 +1,13 @@
 <?php
 
+use App\Http\Controllers\Admin\AreaController;
 use App\Http\Controllers\Admin\BackupController;
+use App\Http\Controllers\Admin\DocumentSequenceController;
 use App\Http\Controllers\Admin\EntregaItemController;
 use App\Http\Controllers\Admin\ServiceController;
+use App\Http\Controllers\Admin\TipoDocumentoController;
 use App\Http\Controllers\Admin\TipoRegistroController;
+use App\Http\Controllers\Admin\UserAreaController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Jefe\DashboardController;
@@ -11,6 +15,8 @@ use App\Http\Controllers\Jefe\ReportController;
 use App\Http\Controllers\Jefe\TemplateController;
 use App\Http\Controllers\TotalController;
 use App\Http\Controllers\TramiteRegistroController;
+use App\Http\Controllers\DocumentoController;
+use App\Http\Controllers\DocumentoDashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -34,8 +40,49 @@ Route::prefix('users')->middleware(['auth:sanctum', 'role:ADMIN'])->group(functi
     Route::patch('/{id}', [UserController::class, 'update']);
     Route::delete('/{id}', [UserController::class, 'destroy']);
     Route::post('/{id}/reset-password', [UserController::class, 'resetPassword']);
+    Route::get('/{id}/areas', [UserAreaController::class, 'index']);
+    Route::post('/{id}/areas', [UserAreaController::class, 'store']);
 });
 
+
+Route::prefix('areas')->middleware(['auth:sanctum', 'role:ADMIN'])->group(function () {
+    Route::get('/options', [AreaController::class, 'options']);
+    Route::get('/', [AreaController::class, 'index']);
+    Route::post('/', [AreaController::class, 'store']);
+    Route::get('/{id}', [AreaController::class, 'show']);
+    Route::patch('/{id}', [AreaController::class, 'update']);
+    Route::post('/{id}/desactivar', [AreaController::class, 'deactivate']);
+});
+
+Route::prefix('tipo-documentos')->middleware(['auth:sanctum'])->group(function () {
+    Route::get('/options', [TipoDocumentoController::class, 'options'])->middleware('role:ADMIN|JEFE|OPERATOR_INGRESO|OPERATOR_ENTREGA');
+    Route::middleware(['role:ADMIN'])->group(function () {
+        Route::get('/', [TipoDocumentoController::class, 'index']);
+        Route::post('/', [TipoDocumentoController::class, 'store']);
+        Route::get('/{id}', [TipoDocumentoController::class, 'show']);
+        Route::patch('/{id}', [TipoDocumentoController::class, 'update']);
+        Route::patch('/{id}/default', [TipoDocumentoController::class, 'setDefault']);
+        Route::post('/{id}/desactivar', [TipoDocumentoController::class, 'destroy']);
+    });
+});
+
+Route::prefix('document-sequences')->middleware(['auth:sanctum'])->group(function () {
+    Route::get('/preview', [DocumentSequenceController::class, 'preview'])->middleware('role:ADMIN|JEFE|OPERATOR_INGRESO|OPERATOR_ENTREGA');
+    Route::middleware(['role:ADMIN'])->group(function () {
+        Route::get('/', [DocumentSequenceController::class, 'index']);
+        Route::post('/adjust', [DocumentSequenceController::class, 'adjust']);
+        Route::get('/adjustments', [DocumentSequenceController::class, 'adjustments']);
+    });
+});
+
+Route::prefix('documentos')->middleware(['auth:sanctum', 'role:ADMIN|JEFE|OPERATOR_INGRESO|OPERATOR_ENTREGA'])->group(function () {
+    Route::get('/dashboard', [DocumentoDashboardController::class, 'index']);
+    Route::get('/', [DocumentoController::class, 'index']);
+    Route::post('/', [DocumentoController::class, 'store']);
+    Route::get('/{id}', [DocumentoController::class, 'show']);
+    Route::patch('/{id}', [DocumentoController::class, 'update']);
+    Route::post('/{id}/baja', [DocumentoController::class, 'deactivate']);
+});
 Route::prefix('services')->group(function () {
     Route::get('/type/{type}', [ServiceController::class, 'byType'])
         ->middleware(['auth:sanctum', 'role:ADMIN|OPERATOR_INGRESO|OPERATOR_ENTREGA']);

@@ -13,7 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Gestión de usuarios — todo solo ADMIN (contrato 04 § Usuarios).
+ * Gestión de usuarios: solo ADMIN.
  * El puesto actual se deriva del empleado de RRHH vinculado (empleado_puestos).
  */
 class UserController extends Controller
@@ -30,10 +30,10 @@ class UserController extends Controller
         $sortOrder = strtolower((string) $request->query('sortOrder', 'desc')) === 'asc' ? 'asc' : 'desc';
         $limit = min(max((int) $request->query('limit', 20), 1), 100);
 
-        $q = User::query()->with(['empleado.puestoActual.puesto.area', 'empleado.tratamiento']);
+        $q = User::query()->with(['empleado.puestoActual.puesto.area', 'empleado.tratamiento', 'areaActiva.area']);
 
         if ($search = $request->query('search')) {
-            // (Bajo/Medio) Escapa comodines LIKE (`%` `_` `\`) para búsqueda literal.
+            // Escapa comodines LIKE (`%` `_` `\`) para búsqueda literal.
             $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
             $q->where(fn ($w) => $w->where('users.username', 'like', $like)
                 ->orWhere('users.firstName', 'like', $like)
@@ -54,7 +54,7 @@ class UserController extends Controller
     public function show(string $id): JsonResponse
     {
         return ApiResponse::ok(User::with([
-            'empleado.puestoActual.puesto.area', 'empleado.tratamiento', 'roles',
+            'empleado.puestoActual.puesto.area', 'empleado.tratamiento', 'roles', 'areaActiva.area',
         ])->findOrFail($id));
     }
 
@@ -88,9 +88,13 @@ class UserController extends Controller
             $data['maternalSurname'] = null;
         }
 
-        $user->update($data);
+        $areaId = $data['area_id'] ?? null;
+        unset($data['area_id']);
 
-        return ApiResponse::ok($user->fresh(['empleado.puestoActual.puesto.area', 'empleado.tratamiento', 'roles']));
+        $user->update($data);
+        $users->syncArea($user, $areaId);
+
+        return ApiResponse::ok($user->fresh(['empleado.puestoActual.puesto.area', 'empleado.tratamiento', 'roles', 'areaActiva.area']));
     }
 
     public function destroy(string $id): JsonResponse
@@ -112,7 +116,7 @@ class UserController extends Controller
         $user = User::findOrFail($id);
         $user->update(['password' => 'password']);
 
-        // (A8) El reseteo por ADMIN revoca TODOS los tokens del usuario reseteado.
+        // El reseteo por ADMIN revoca TODOS los tokens del usuario reseteado.
         $user->tokens()->delete();
 
         return ApiResponse::ok([

@@ -2,21 +2,22 @@
 
 namespace App\Services;
 
+use App\Models\AreaUser;
 use App\Models\Empleado;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Lógica de creación/edición de usuarios (docs 03 § Usuarios).
- * El cargo histórico vive en empleado_puestos (catálogos puestos/áreas);
- * aquí solo se gestiona la cuenta de sistema y su vínculo 1:1 al empleado.
+ * Lógica de creación/edición de usuarios.
+ * El cargo histórico vive en empleado_puestos; aqu? se gestiona la cuenta
+ * y, opcionalmente, su Área activa (numeración documental).
  */
 class UserService
 {
     /**
      * Crea el usuario y asigna el rol Spatie. Si trae `empleadoId`, los
-     * nombres de la cuenta se copian desde el empleado (el empleado manda)
-     * y la auditoría registra al usuario autenticado como creador.
+     * nombres de la cuenta se copian desde el empleado (el empleado manda).
+     * Si trae `area_id`, registra el Área activa del usuario.
      */
     public function create(array $data, ?User $creator = null): User
     {
@@ -42,7 +43,26 @@ class UserService
 
             $user->assignRole($user->role);
 
-            return $user->fresh(['empleado', 'roles']);
+            $this->syncArea($user, $data['area_id'] ?? null);
+
+            return $user->fresh(['empleado', 'roles', 'areaActiva.area']);
         });
+    }
+
+    /** Asigna/cambia/elimina el Área activa (opcional). */
+    public function syncArea(User $user, ?string $areaId): void
+    {
+        $areaId = $areaId !== '' ? $areaId : null;
+
+        if ($areaId) {
+            $user->asignarAreaActiva($areaId, now()->toDateString());
+            return;
+        }
+
+        // Sin Área: cerrar asignación activa si existiera.
+        $active = AreaUser::query()->where('user_id', $user->id)->where('activo', true)->first();
+        if ($active) {
+            $active->update(['activo' => false, 'fecha_fin' => now()->toDateString()]);
+        }
     }
 }

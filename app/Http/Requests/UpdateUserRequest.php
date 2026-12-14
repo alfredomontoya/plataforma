@@ -31,6 +31,7 @@ class UpdateUserRequest extends FormRequest
             ],
             'isActive' => ['sometimes', 'boolean'],
             'canBackfill' => ['sometimes', 'boolean'],
+            'area_id' => ['nullable', 'string', 'exists:areas,id'],
         ];
     }
 

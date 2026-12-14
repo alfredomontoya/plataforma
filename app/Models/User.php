@@ -98,6 +98,76 @@ class User extends Authenticatable
         )->whereNull('fechaFin');
     }
 
+    public function areas()
+    {
+        return $this->belongsToMany(Area::class, 'area_user', 'user_id', 'area_id')
+            ->withPivot(['id', 'activo', 'fecha_inicio', 'fecha_fin'])
+            ->withTimestamps();
+    }
+
+    public function areaAsignaciones()
+    {
+        return $this->hasMany(AreaUser::class, 'user_id');
+    }
+
+    public function areaActiva()
+    {
+        return $this->hasOne(AreaUser::class, 'user_id')->where('activo', true)->latestOfMany('fecha_inicio');
+    }
+
+    /** Devuelve la asignación activa (con Área) o null. */
+    public function areaActivaActual(): ?AreaUser
+    {
+        return $this->areaActiva()->with('area')->first();
+    }
+
+    /** Historial completo de áreas del usuario (más reciente primero). */
+    public function historialAreas()
+    {
+        return $this->areaAsignaciones()
+            ->with('area')
+            ->orderByDesc('fecha_inicio')
+            ->orderByDesc('created_at')
+            ->get();
+    }
+
+    /**
+     * Asigna una nueva Área activa al usuario garantizando una sola activa a la vez.
+     * Desactiva la anterior (con fecha_fin) dentro de una transacción.
+     */
+    public function asignarAreaActiva(string $areaId, string $fechaInicio): AreaUser
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($areaId, $fechaInicio) {
+            $area = Area::query()->find($areaId);
+            if (! $area) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['area_id' => 'El Área seleccionada no existe.']);
+            }
+            if (! $area->estado) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['area_id' => 'No se puede asignar un Área inactiva.']);
+            }
+
+            $activa = $this->areaAsignaciones()->where('activo', true)->lockForUpdate()->first();
+            if ($activa) {
+                if ($activa->area_id === $areaId) {
+                    return $activa->load('area');
+                }
+                $activa->update([
+                    'activo' => false,
+                    'fecha_fin' => $fechaInicio,
+                ]);
+            }
+
+            $nueva = $this->areaAsignaciones()->create([
+                'area_id' => $areaId,
+                'activo' => true,
+                'fecha_inicio' => $fechaInicio,
+                'fecha_fin' => null,
+            ]);
+
+            return $nueva->load('area');
+        });
+    }
+
     public function getFullNameAttribute(): string
     {
         return trim("{$this->firstName} {$this->lastName} {$this->paternalSurname} {$this->maternalSurname}");
@@ -113,7 +183,7 @@ class User extends Authenticatable
 
         if ($empleado) {
             $nombre = trim("{$empleado->nombre} {$empleado->apellidos}");
-            $nombre = trim("{$empleado->tratamiento?->abreviatura} {$nombre}");
+            $nombre = trim("{$empleado->tratamiento->abreviatura} {$nombre}");
 
             if ($nombre !== '') {
                 return $nombre;

@@ -28,6 +28,7 @@ class RegisterUserRequest extends FormRequest
             'empleadoId' => ['nullable', 'string', 'exists:empleados,id', Rule::unique('users', 'empleadoId')],
             'isActive' => ['sometimes', 'boolean'],
             'canBackfill' => ['sometimes', 'boolean'],
+            'area_id' => ['nullable', 'string', 'exists:areas,id'],
         ];
     }
 
@@ -50,6 +51,7 @@ class RegisterUserRequest extends FormRequest
             'lastName.required_without' => 'El apellido es obligatorio (o vincule un empleado).',
             'empleadoId.exists' => 'El empleado seleccionado no existe.',
             'empleadoId.unique' => 'Ese empleado ya tiene una cuenta de usuario.',
+            'area_id.exists' => 'El Área seleccionada no existe.',
         ];
     }
 }

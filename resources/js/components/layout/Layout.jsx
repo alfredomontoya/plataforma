@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import {
     Bars3Icon,
+    BuildingOffice2Icon,
     ClipboardDocumentListIcon,
     UsersIcon,
     Cog6ToothIcon,
@@ -33,6 +34,7 @@ const SECTIONS = [
         label: 'Operación',
         items: [
             { href: '/operador/entrada', label: 'Registro', icon: ClipboardDocumentListIcon, roles: ['OPERATOR_INGRESO', 'OPERATOR_ENTREGA', 'ADMIN', 'JEFE'] },
+            { href: '/operador/documentos', label: 'Numeración de documentos', icon: DocumentPlusIcon, roles: ['OPERATOR_INGRESO', 'OPERATOR_ENTREGA', 'ADMIN', 'JEFE'] },
         ],
     },
     {
@@ -40,6 +42,7 @@ const SECTIONS = [
         label: 'Análisis',
         items: [
             { href: '/jefe/dashboard', label: 'Panel de control', icon: ChartBarIcon, roles: ['JEFE', 'ADMIN'] },
+            { href: '/jefe/dashboard-documentos', label: 'Panel de Documentos', icon: ChartBarIcon, roles: ['JEFE', 'ADMIN'] },
             // { href: '/jefe/reportes', label: 'Reportes', icon: DocumentPlusIcon, roles: ['JEFE', 'ADMIN'] },
             // { href: '/jefe/reportes/historial', label: 'Historial', icon: ArchiveBoxIcon, roles: ['JEFE', 'ADMIN'] },
             // { href: '/jefe/plantillas', label: 'Plantillas', icon: DocumentDuplicateIcon, roles: ['JEFE', 'ADMIN'] },
@@ -50,6 +53,8 @@ const SECTIONS = [
         label: 'Administración',
         items: [
             { href: '/admin/usuarios', label: 'Usuarios', icon: UsersIcon, roles: ['ADMIN'] },
+            { href: '/admin/areas', label: 'Áreas', icon: BuildingOffice2Icon, roles: ['ADMIN'] },
+            { href: '/admin/configuracion-documentos', label: 'Configuración de documentos', icon: DocumentDuplicateIcon, roles: ['ADMIN'] },
             { href: '/admin/servicios', label: 'Servicios', icon: Cog6ToothIcon, roles: ['ADMIN'] },
             { href: '/admin/tipos-entrega', label: 'Tipos de entrega', icon: TagIcon, roles: ['ADMIN'] },
             { href: '/admin/backups', label: 'Copias de seguridad', icon: ServerStackIcon, roles: ['ADMIN'] },
@@ -255,7 +260,13 @@ function SidebarPanel({ compact, mobile = false, onExpand, onCollapse, onNavigat
                 )}
             </div>
 
-            <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+            <nav
+                className={`flex flex-1 flex-col gap-0.5 p-2 ${
+                    compact
+                        ? 'overflow-visible'
+                        : 'overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+                }`}
+            >
                 {sections.length === 0 && (
                     <div className="px-2 py-3 text-xs text-stone-500 dark:text-wa-muted">
                         <p>No se encontraron opciones para “{query.trim()}”.</p>
@@ -448,7 +459,7 @@ export default function Layout({ children }) {
                 )
             )}
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-                <header className="flex items-center justify-between gap-2 border-b border-stone-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-wa-panel sm:px-4">
+                <header className="relative z-30 flex items-center justify-between gap-2 border-b border-stone-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-wa-panel sm:px-4">
                     <div className="flex min-w-0 items-center gap-2">
                         {isMobile && (
                             <button
@@ -481,7 +492,7 @@ export default function Layout({ children }) {
                         )}
                     </div>
                 </header>
-                <main className="relative flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
+                <main className="relative z-0 flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
                     <VehicleDoodles />
                     <div className="relative">{children}</div>
                 </main>

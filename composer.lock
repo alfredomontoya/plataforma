@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "56fd83f6b7bafe81885e30146a849054",
+    "content-hash": "ae5e7f83c26880aa7586d5895c322660",
     "packages": [
         {
             "name": "brick/math",
@@ -7319,6 +7319,68 @@
         }
     ],
     "packages-dev": [
+        {
+            "name": "dgtlss/easyerd",
+            "version": "v1.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/dgtlss/easyerd.git",
+                "reference": "68123b883de49607d54e6cfbd45f266bdc0fabae"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/dgtlss/easyerd/zipball/68123b883de49607d54e6cfbd45f266bdc0fabae",
+                "reference": "68123b883de49607d54e6cfbd45f266bdc0fabae",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/console": "^11.0|^12.0|^13.0",
+                "illuminate/database": "^11.0|^12.0|^13.0",
+                "illuminate/support": "^11.0|^12.0|^13.0",
+                "php": "^8.3"
+            },
+            "require-dev": {
+                "orchestra/testbench": "^9.0|^10.0|^11.0",
+                "phpunit/phpunit": "^10.0|^11.0"
+            },
+            "type": "laravel-package",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Dgtlss\\EasyErd\\EasyErdServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Dgtlss\\EasyErd\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Nathan Langer",
+                    "email": "nathanlanger@googlemail.com"
+                }
+            ],
+            "description": "A Laravel package to generate ERD diagrams from models and migrations",
+            "homepage": "https://github.com/dgtlss/easyerd",
+            "keywords": [
+                "diagram",
+                "erd",
+                "generator",
+                "laravel",
+                "package"
+            ],
+            "support": {
+                "issues": "https://github.com/dgtlss/easyerd/issues",
+                "source": "https://github.com/dgtlss/easyerd"
+            },
+            "time": "2026-10-16T23:59:41+00:00"
+        },
         {
             "name": "fakerphp/faker",
             "version": "v1.24.1",
