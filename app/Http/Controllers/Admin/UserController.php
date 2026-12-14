@@ -88,11 +88,14 @@ class UserController extends Controller
             $data['maternalSurname'] = null;
         }
 
+        $hasArea = array_key_exists('area_id', $data);
         $areaId = $data['area_id'] ?? null;
         unset($data['area_id']);
 
         $user->update($data);
-        $users->syncArea($user, $areaId);
+        if ($hasArea) {
+            $users->syncArea($user, $areaId);
+        }
 
         return ApiResponse::ok($user->fresh(['empleado.puestoActual.puesto.area', 'empleado.tratamiento', 'roles', 'areaActiva.area']));
     }

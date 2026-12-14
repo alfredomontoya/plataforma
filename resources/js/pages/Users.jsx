@@ -4,7 +4,7 @@ import { ArrowsUpDownIcon, ChevronDownIcon, ChevronUpIcon, EyeIcon, KeyIcon, Pen
 import api, { isCanceled } from '../lib/api';
 import { useDebouncedSearch } from '../hooks/useDebouncedSearch';
 import { RoleGuard } from '../components/layout/RoleGuard';
-import { Button, Input, Modal, PasswordInput, SearchInput, Select } from '../components/ui/controls';
+import { Button, Input, Modal, PasswordInput, SearchInput, Select, SwitchField } from '../components/ui/controls';
 import { useToast } from '../components/ui/Toast';
 import { ROLE_LABELS, ROLE_OPTIONS } from '../lib/roles';
 
@@ -15,10 +15,13 @@ const COLS = [
     ['isActive', 'Estado'],
 ];
 
+const userArea = (u) => u?.areaActiva?.area || u?.area_activa?.area || null;
+
 export default function Users() {
     const { toastSuccess, toastError } = useToast();
     const { userEmailDomain = 'plataforma.com' } = usePage().props;
     const [rows, setRows] = useState([]);
+    const [areas, setAreas] = useState([]);
     const [total, setTotal] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
     const [page, setPage] = useState(1);
@@ -47,6 +50,12 @@ export default function Users() {
         setActive(value);
         setPage(1);
     };
+
+    useEffect(() => {
+        api.get('/areas/options', { params: { only_active: true } })
+            .then((r) => setAreas(r.data?.data ?? []))
+            .catch(() => setAreas([]));
+    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -109,6 +118,7 @@ export default function Users() {
             role: '',
             isActive: true,
             canBackfill: true,
+            area_id: '',
         });
         setModal('new');
     };
@@ -127,7 +137,7 @@ export default function Users() {
         });
     };
 
-    const save = async (e) => {
+        const save = async (e) => {
         e.preventDefault();
         // Solo se envían campos actualizables; el usuario y el vínculo al
         // empleado no se tocan desde este formulario.
@@ -140,21 +150,30 @@ export default function Users() {
             maternalSurname: form.maternalSurname || null,
             isActive: !!form.isActive,
             canBackfill: !!form.canBackfill,
+            area_id: form.area_id || null,
         };
 
         try {
             if (modal === 'new') {
-                await api.post('/users', {
+                const r = await api.post('/users', {
                     ...data,
                     username: form.username,
                     password: form.password,
                 });
+                const created = r.data?.data ?? null;
+                setModal(null);
+                toastSuccess('Usuario creado.');
+                reload();
+                if (created) {
+                    setViewUser(created);
+                    setModal('view');
+                }
             } else {
                 await api.patch(`/users/${form.id}`, data);
+                setModal(null);
+                toastSuccess('Guardado.');
+                reload();
             }
-            setModal(null);
-            toastSuccess('Guardado.');
-            reload();
         } catch (err) {
             toastError(err.response?.data?.error || 'Error al guardar.');
         }
@@ -224,7 +243,8 @@ export default function Users() {
                         <thead>
                             <tr>
                                 {COLS.map(([k, l]) => th(k, l))}
-                                <th className="text-center">Acciones</th>
+                                <th>Área</th>
+                                <th className="text-right">Acciones</th>
                             </tr>
                         </thead>
                         <tbody className={loading ? 'opacity-60 transition-opacity' : ''}>
@@ -237,10 +257,15 @@ export default function Users() {
                                         <span className={`badge ${u.isActive ? 'badge-success' : 'badge-danger'}`}>{u.isActive ? 'Activo' : 'Inactivo'}</span>
                                         {u.canBackfill && <span className="badge badge-warning ml-1">Retroactivo</span>}
                                     </td>
+                                    <td className="text-sm">
+                                        {userArea(u)
+                                            ? `${userArea(u).sigla ? `${userArea(u).sigla} - ` : ''}${userArea(u).nombre}`
+                                            : <span className="text-stone-400 dark:text-wa-muted">—</span>}
+                                    </td>
                                     <td className="whitespace-nowrap text-right">
                                         <div className="flex justify-end gap-1">
                                             <Button size="sm" variant="secondary" title="Ver registro" onClick={() => openView(u.id)}><EyeIcon className="mr-1 h-4 w-4" />Ver</Button>
-                                            <Button size="sm" variant="secondary" title="Editar usuario" onClick={() => { setForm(u); setModal('edit'); }}><PencilSquareIcon className="mr-1 h-4 w-4" />Editar</Button>
+                                            <Button size="sm" variant="secondary" title="Editar usuario" onClick={() => { setForm({ ...u, area_id: userArea(u)?.id || '' }); setModal('edit'); }}><PencilSquareIcon className="mr-1 h-4 w-4" />Editar</Button>
                                             <Button size="sm" variant="secondary" title="Resetear contraseña" onClick={() => resetPass(u.id)}><KeyIcon className="mr-1 h-4 w-4" />Reset</Button>
                                             <Button size="sm" variant="danger" title="Desactivar usuario" onClick={() => { setForm(u); setModal('deactivate'); }}><PowerIcon className="mr-1 h-4 w-4" />Off</Button>
                                         </div>
@@ -317,18 +342,33 @@ export default function Users() {
                             placeholder="Seleccione un rol"
                             required
                         />
+                        <Select
+                            label="Área (opcional)"
+                            value={form.area_id || ''}
+                            onChange={(e) => setForm({ ...form, area_id: e.target.value })}
+                            options={areas.map((a) => ({ value: a.id, label: a.sigla ? `${a.sigla} - ${a.nombre}` : a.nombre }))}
+                            placeholder="Sin área asignada"
+                            helperText="Define el área activa del usuario para numeración de documentos. Puede dejarse vacío."
+                        />
                         <Input label="Nombre" value={form.firstName || ''} onChange={(e) => setForm({ ...form, firstName: e.target.value })} required />
                         <Input label="Primer apellido" value={form.lastName || ''} onChange={(e) => setForm({ ...form, lastName: e.target.value })} required />
                         <Input label="Segundo apellido" value={form.paternalSurname || ''} onChange={(e) => setForm({ ...form, paternalSurname: e.target.value })} />
                         <Input label="Tercer apellido" value={form.maternalSurname || ''} onChange={(e) => setForm({ ...form, maternalSurname: e.target.value })} />
                     </div>
-                    <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={!!form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Activo
-                    </label>
-                    <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={!!form.canBackfill} onChange={(e) => setForm({ ...form, canBackfill: e.target.checked })} /> Registrar fechas anteriores
-                    </label>
-                    <p className="text-xs text-stone-500 dark:text-wa-muted">Habilitado por defecto. Desmárquelo para bloquear el registro de fechas anteriores.</p>
+                    <div className="space-y-3 rounded-lg border border-stone-200 p-3 dark:border-white/10">
+                        <SwitchField
+                            label="Usuario activo"
+                            description="Permite o bloquea el acceso del usuario al sistema."
+                            checked={!!form.isActive}
+                            onChange={(checked) => setForm({ ...form, isActive: checked })}
+                        />
+                        <SwitchField
+                            label="Registrar fechas anteriores"
+                            description="Habilitado por defecto. Desactívelo para bloquear el registro de fechas anteriores."
+                            checked={!!form.canBackfill}
+                            onChange={(checked) => setForm({ ...form, canBackfill: checked })}
+                        />
+                    </div>
                     <Button type="submit">Guardar</Button>
                 </form>
             </Modal>
@@ -370,6 +410,11 @@ export default function Users() {
                         <div>
                             <dt className="text-stone-500 dark:text-wa-muted">Departamento</dt>
                             <dd>{viewUser.empleado?.puestoActual?.puesto?.area?.nombre || '—'}</dd>
+                        </div>
+
+                        <div>
+                            <dt className="text-stone-500 dark:text-wa-muted">Área asignada</dt>
+                            <dd>{userArea(viewUser) ? `${userArea(viewUser).sigla ? userArea(viewUser).sigla + ' - ' : ''}${userArea(viewUser).nombre}` : '—'}</dd>
                         </div>
                         <div>
                             <dt className="text-stone-500 dark:text-wa-muted">Registro Retroactivo</dt>
