@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardDocumentIcon, EyeIcon, PencilSquareIcon, NoSymbolIcon, PlusIcon } from '@heroicons/react/24/outline';
 import api, { isCanceled, isUnauthorized } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -7,7 +7,7 @@ import { RoleGuard } from '../components/layout/RoleGuard';
 import { Button, Input, Modal, SearchInput, Select } from '../components/ui/controls';
 import { Pagination, PAGE_SIZE_OPTIONS } from '../components/ui/Pagination';
 import { useToast } from '../components/ui/Toast';
-import { TipoBadge } from './TiposDocumento';
+import { TIPO_COLOR_HEX, TipoBadge } from './TiposDocumento';
 
 const emptyForm = {
     document_type_id: '',
@@ -58,6 +58,7 @@ export default function Documentos() {
     const [saving, setSaving] = useState(false);
     const [seqPreview, setSeqPreview] = useState(null);
     const [seqPreviewLoading, setSeqPreviewLoading] = useState(false);
+    const previewRequestRef = useRef(0);
 
     const reload = () => setRefreshKey((k) => k + 1);
 
@@ -110,15 +111,22 @@ export default function Documentos() {
     };
 
     const loadSequencePreview = async (documentTypeId) => {
-        if (!documentTypeId) { setSeqPreview(null); return; }
+        const requestId = ++previewRequestRef.current;
+        if (!documentTypeId) {
+            setSeqPreview(null);
+            setSeqPreviewLoading(false);
+            return;
+        }
         setSeqPreviewLoading(true);
         try {
             const r = await api.get('/document-sequences/preview', { params: { document_type_id: documentTypeId } });
+            if (requestId !== previewRequestRef.current) return;
             setSeqPreview(r.data?.data ?? null);
         } catch {
+            if (requestId !== previewRequestRef.current) return;
             setSeqPreview(null);
         } finally {
-            setSeqPreviewLoading(false);
+            if (requestId === previewRequestRef.current) setSeqPreviewLoading(false);
         }
     };
 
@@ -341,42 +349,56 @@ export default function Documentos() {
                                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                     {tipos.filter((t) => t.estado).map((t) => {
                                         const active = form.document_type_id === t.id;
+                                        const color = TIPO_COLOR_HEX[t.color] ?? TIPO_COLOR_HEX.__fallback;
                                         return (
                                             <label
                                                 key={t.id}
-                                                className={`group relative flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 transition-all ${
-                                                    active ?
-                                                         'border-primary-500 bg-primary-50 ring-2 ring-primary-500/20 dark:border-primary-400 dark:bg-primary-900/20 dark:ring-primary-400/20'
+                                                className={`group relative flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 ${
+                                                    active
+                                                        ? 'ring-2'
                                                         : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50 dark:border-white/10 dark:bg-wa-header dark:hover:border-white/20 dark:hover:bg-white/5'
                                                 }`}
+                                                style={active ? { backgroundColor: color.solid, borderColor: color.solid, '--tw-ring-color': color.ring, outlineColor: color.solid } : undefined}
                                             >
                                                 <input
                                                     type="radio"
                                                     name="document_type_id"
                                                     value={t.id}
                                                     checked={active}
-                                                    onChange={(e) => { const v = e.target.value; setForm({ ...form, document_type_id: v }); loadSequencePreview(v); }}
+                                                    onChange={(e) => {
+                                                        const v = e.target.value;
+                                                        setForm((prev) => ({ ...prev, document_type_id: v }));
+                                                        loadSequencePreview(v);
+                                                    }}
                                                     required
                                                     className="sr-only"
                                                 />
                                                 <span
                                                     className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                                                        active ? 'border-primary-600 bg-primary-600 dark:border-primary-400 dark:bg-primary-400' : 'border-stone-300 bg-white dark:border-white/20 dark:bg-transparent'
+                                                        active ? '' : 'border-stone-300 bg-white dark:border-white/20 dark:bg-transparent'
                                                     }`}
+                                                    style={active ? { borderColor: '#fff', backgroundColor: '#fff' } : undefined}
                                                     aria-hidden="true"
                                                 >
-                                                    <span className={`h-2 w-2 rounded-full bg-white ${active ? 'opacity-100' : 'opacity-0'}`} />
+                                                    <span
+                                                        className={`h-2 w-2 rounded-full ${active ? 'opacity-100' : 'opacity-0'}`}
+                                                        style={active ? { backgroundColor: color.solid } : undefined}
+                                                    />
                                                 </span>
                                                 <span className="min-w-0 flex-1">
                                                     <span className="flex items-center gap-2">
-                                                        <span className="truncate text-sm font-semibold text-stone-900 dark:text-wa-text">{t.nombre}</span>
-                                                        <span className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold ${active ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-200' : 'bg-stone-100 text-stone-600 dark:bg-white/10 dark:text-wa-muted'}`}>
+                                                        <span className={`truncate text-sm font-semibold ${active ? 'text-white' : 'text-stone-900 dark:text-wa-text'}`}>{t.nombre}</span>
+                                                        <span
+                                                            className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
+                                                                active ? 'bg-white/20 text-white' : 'bg-stone-100 text-stone-600 dark:bg-white/10 dark:text-wa-muted'
+                                                            }`}
+                                                        >
                                                             {t.sigla}
                                                         </span>
                                                     </span>
-                                                    {t.descripcion ? <span className="mt-0.5 block truncate text-xs text-stone-500 dark:text-wa-muted">{t.descripcion}</span> : null}
+                                                    {t.descripcion ? <span className={`mt-0.5 block truncate text-xs ${active ? 'text-white/80' : 'text-stone-500 dark:text-wa-muted'}`}>{t.descripcion}</span> : null}
                                                 </span>
-                                                {active && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary-500 dark:bg-primary-400" aria-hidden="true" />}
+                                                {active && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-white" aria-hidden="true" />}
                                             </label>
                                         );
                                     })}
@@ -387,23 +409,28 @@ export default function Documentos() {
                                     )}
                                 </div>
                             </fieldset>
-                            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5">
-                                <div className="text-xs font-medium text-stone-500 dark:text-wa-muted">Secuencia (vista previa)</div>
-                                {!form.document_type_id ? (
-                                    <div className="mt-1 text-xs text-stone-500 dark:text-wa-muted">Seleccione un tipo de documento para ver la secuencia actual.</div>
-                                ) : seqPreviewLoading ? (
-                                    <div className="mt-1 text-xs text-stone-500 dark:text-wa-muted">Cargando secuencia...</div>
-                                ) : seqPreview ? (
-                                    <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-3">
-                                        <div><span className="text-stone-500 dark:text-wa-muted">Secuencia actual (último): </span><span className="font-mono font-semibold">{seqPreview.last_number ?? 0}</span></div>
-                                        <div><span className="text-stone-500 dark:text-wa-muted">Siguiente probable: </span><span className="font-mono font-semibold">{seqPreview.next_number ?? '—'}</span></div>
-                                        <div className="sm:col-span-3"><span className="text-stone-500 dark:text-wa-muted">Nro. probable: </span><span className="font-mono font-semibold">{seqPreview.code_preview || '—'}</span></div>
-                                        {seqPreview.area?.nombre && <div className="sm:col-span-3 text-xs text-stone-500 dark:text-wa-muted">Área: {seqPreview.area.sigla ? `${seqPreview.area.sigla} - ${seqPreview.area.nombre}` : seqPreview.area.nombre}</div>}
-                                        {seqPreview.collision_exists && <div className="sm:col-span-3 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-100">Aviso: el correlativo {seqPreview.next_number} ya existe; se permitirá repetir el Nro. si continúas.</div>}
+                            <div
+                                className="min-h-[116px] rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5"
+                                aria-busy={seqPreviewLoading}
+                                aria-live="polite"
+                            >
+                                <div className="text-xs font-medium text-stone-500 dark:text-wa-muted">
+                                    Secuencia (vista previa)
+                                    <span className="sr-only">{seqPreviewLoading ? 'Cargando…' : ''}</span>
+                                </div>
+                                <div className={`mt-1 grid grid-cols-1 gap-1 transition-[opacity,filter] duration-200 sm:grid-cols-3 ${seqPreviewLoading ? 'opacity-50 blur-[1px]' : 'opacity-100 blur-0'}`}>
+                                    <div><span className="text-stone-500 dark:text-wa-muted">Secuencia actual (último): </span><span className="font-mono font-semibold">{seqPreview?.last_number ?? '—'}</span></div>
+                                    <div><span className="text-stone-500 dark:text-wa-muted">Siguiente probable: </span><span className="font-mono font-semibold">{seqPreview?.next_number ?? '—'}</span></div>
+                                    <div className="sm:col-span-3"><span className="text-stone-500 dark:text-wa-muted">Nro. probable: </span><span className="font-mono font-semibold">{seqPreview?.code_preview || '—'}</span></div>
+                                    <div className="sm:col-span-3 text-xs text-stone-500 dark:text-wa-muted">
+                                        Área: {seqPreview?.area?.nombre ? (seqPreview.area.sigla ? `${seqPreview.area.sigla} - ${seqPreview.area.nombre}` : seqPreview.area.nombre) : '—'}
                                     </div>
-                                ) : (
-                                    <div className="mt-1 text-xs text-stone-500 dark:text-wa-muted">No se pudo obtener la vista previa.</div>
-                                )}
+                                    <div className="sm:col-span-3 min-h-[20px] text-xs">
+                                        {seqPreview?.collision_exists ? (
+                                            <span className="rounded bg-amber-50 px-2 py-1 text-amber-800 dark:bg-amber-900/20 dark:text-amber-100">Aviso: el correlativo {seqPreview.next_number} ya existe; se permitirá repetir el Nro. si continúas.</span>
+                                        ) : null}
+                                    </div>
+                                </div>
                             </div>
                             <p className="text-xs text-stone-500 dark:text-wa-muted">El Nro. se genera automáticamente al guardar (año del servidor, secuencia segura). El origen se toma de su usuario y su área activa actual.</p>
                         </>

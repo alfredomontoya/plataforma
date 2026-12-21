@@ -32,6 +32,22 @@ export const TIPO_COLOR_BADGE = {
     pink: 'bg-pink-100 text-pink-800 dark:bg-pink-900/50 dark:text-pink-200',
 };
 
+// Fondo sólido por color + texto blanco: contraste garantizado en tema claro y oscuro.
+export const TIPO_COLOR_HEX = {
+    slate: { solid: '#475569', ring: 'rgba(71,85,105,.35)' },
+    red: { solid: '#dc2626', ring: 'rgba(220,38,38,.35)' },
+    orange: { solid: '#ea580c', ring: 'rgba(234,88,12,.35)' },
+    amber: { solid: '#d97706', ring: 'rgba(217,119,6,.35)' },
+    green: { solid: '#16a34a', ring: 'rgba(22,163,74,.35)' },
+    teal: { solid: '#0d9488', ring: 'rgba(13,148,136,.35)' },
+    blue: { solid: '#2563eb', ring: 'rgba(37,99,235,.35)' },
+    // Compatibilidad con tipos configurados antes como "indigo": se muestran azules.
+    indigo: { solid: '#2563eb', ring: 'rgba(37,99,235,.35)' },
+    violet: { solid: '#7c3aed', ring: 'rgba(124,58,237,.35)' },
+    pink: { solid: '#db2777', ring: 'rgba(219,39,119,.35)' },
+    __fallback: { solid: '#f71f3d', ring: 'rgba(247,31,61,.35)' },
+};
+
 export function TipoBadge({ tipo }) {
     const color = tipo?.color;
     const cls = color && TIPO_COLOR_BADGE[color] ? TIPO_COLOR_BADGE[color] : 'bg-stone-100 text-stone-700 dark:bg-white/10 dark:text-wa-muted';
